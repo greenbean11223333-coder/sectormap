@@ -1,0 +1,26 @@
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev' version '2.0.78'
+}
+
+version = mod_version
+group = 'net.sectormap'
+base { archivesName = 'sectormap' }
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+neoForge {
+    version = neo_version
+    runs {
+        server { server() }
+    }
+    mods {
+        sectormap { sourceSet sourceSets.main }
+    }
+}
+
+tasks.withType(ProcessResources).configureEach {
+    var props = [minecraft_version: minecraft_version, neo_version: neo_version, mod_version: mod_version]
+    inputs.properties props
+    filesMatching('META-INF/neoforge.mods.toml') { expand props }
+}

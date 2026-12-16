@@ -1,0 +1,1070 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Earth Sector Control Map (game server)</title>
+<meta name="claude:search" content="A shared territory-control map of a 1:1500 Minecraft Earth world, split into 275-block sectors. Teams claim unclaimed sectors instantly, declare war to attack enemy sectors with 20-minute timed captures, form alliances, and follow a live global news feed with sounds and voice announcements. Like a Risk-style conquest tracker.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#e3f1f0;--panel:#f5fbfa;--ink:#0d2b2c;--mut:#557775;--line:#bcd9d6;--acc:#0e8789;--grid:rgba(0,0,0,.2);
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0c1c1d;--panel:#132a2b;--ink:#e2f3f2;--mut:#8db1ae;--line:#244240;--acc:#3dbebc}}
+:root[data-theme="dark"]{--bg:#0c1c1d;--panel:#132a2b;--ink:#e2f3f2;--mut:#8db1ae;--line:#244240;--acc:#3dbebc}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{accent-color:var(--acc);margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1300px;margin:0 auto;padding:14px;display:grid;gap:14px;grid-template-columns:minmax(0,1fr) 290px}
+@media(max-width:860px){.wrap{grid-template-columns:1fr}}
+h1{font-size:1.25rem;margin:0 0 2px;color:var(--acc)}h2{font-size:.95rem;margin:0 0 8px;color:var(--acc)}
+.sub{color:var(--mut);font-size:.82rem;margin-bottom:8px}
+.card{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--acc);border-radius:12px;padding:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+input,select,button{font:inherit;padding:6px 9px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+input[type=color]{padding:2px;width:40px;height:34px}
+input[type=number]{width:90px}
+button{cursor:pointer}button.pri{background:var(--acc);color:#fff;border-color:transparent}
+button.dng{background:#b3382c;color:#fff;border-color:transparent}
+[hidden]{display:none!important}
+#scroller{overflow:auto;max-height:70vh;cursor:grab;user-select:none;border:1px solid var(--line);border-radius:8px}
+#map{position:relative;width:100%;aspect-ratio:2/1;line-height:0;background:#7d9bb8}
+#map img{width:100%;height:100%;display:block;user-select:none;-webkit-user-drag:none}
+.c{position:absolute;border:1px solid var(--grid);cursor:pointer}
+.c:hover{outline:2px solid #fff;z-index:2}
+.c.sel{outline:3px solid #ffd400;z-index:3}
+.lab .c::after{content:attr(data-l);position:absolute;left:2px;top:1px;font-size:9px;line-height:1;color:#fff;text-shadow:0 0 2px #000,0 0 2px #000;pointer-events:none;white-space:nowrap}
+.lab2 .c::after{font-size:12px}
+.c[data-c]::before{content:"★";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;font-size:10px;line-height:1;color:#4a3000;pointer-events:none}
+.lab .c[data-c]::before{font-size:14px}
+.lab2 .c[data-c]::before{font-size:20px}
+.c[data-t]::before{content:attr(data-t);position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;background:rgba(0,0,0,.82);color:#fff;font:700 10px/1 system-ui,sans-serif;padding:2px 4px;border-radius:4px;white-space:nowrap;pointer-events:none}
+.lab .c[data-t]::before{font-size:12px}
+.lab2 .c[data-t]::before{font-size:16px;padding:3px 6px}
+#info{font-size:.85rem;min-height:2.6em;margin:6px 0}
+#cdline{font-size:.82rem;color:var(--mut);margin-bottom:6px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.score{display:flex;justify-content:space-between;align-items:center;padding:3px 0;font-size:.9rem;gap:6px}
+.score button{padding:0 7px;font-size:.8rem}
+.feed div,.act div{font-size:.8rem;padding:4px 0;border-bottom:1px solid var(--line)}
+.feed time{color:var(--mut)}
+#newsbox{display:grid;gap:0}
+.nw{display:grid;grid-template-columns:78px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 2px;border-top:1px solid var(--line);font-size:.88rem;line-height:1.35}
+.nw:first-child{border-top:0}
+.nw .tag{font-size:.66rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;text-align:center;padding:3px 0;border-radius:5px;color:#fff;background:#6b716b}
+.nw .tag.capture{background:#3f7d3a}.nw .tag.attack{background:#c77a14}.nw .tag.war{background:#b3382c}.nw .tag.peace{background:#2f7ea1}.nw .tag.capital{background:#c9a000;color:#3a2600}.nw .tag.alliance{background:#2a8f7a}.nw .tag.lock{background:#111}.nw .tag.unclaim{background:#5b6470}.nw .tag.abort{background:#7a4b9c}
+.wr{padding:8px 0;border-top:1px solid var(--line);font-size:.86rem;line-height:1.35}
+.wr:first-child{border-top:0}
+.wr .vs{font-weight:600}
+.wr .st{display:inline-block;font-size:.68rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:2px 7px;border-radius:5px;color:#fff;margin-right:6px}
+.wr .st.pend{background:#c77a14}.wr .st.live{background:#b3382c}
+.wr .meta{color:var(--mut);font-size:.78rem}
+.nw .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:0}
+.nw time{color:var(--mut);font-size:.76rem;white-space:nowrap}
+@media(max-width:520px){.nw{grid-template-columns:70px minmax(0,1fr)}.nw time{grid-column:2}}
+#pin{position:absolute;width:20px;height:20px;margin:-10px 0 0 -10px;background:linear-gradient(#000c,#000c) center/2px 100% no-repeat,linear-gradient(#000c,#000c) center/100% 2px no-repeat;pointer-events:none;z-index:6;display:none}
+#coord{font:500 .7rem ui-monospace,Consolas,monospace;color:var(--mut);margin:2px 0}
+summary{cursor:pointer;font-weight:600;font-size:.95rem;color:var(--acc)}
+details.snd{font-size:.85rem}details.snd summary{font-weight:500;color:var(--mut);font-size:.85rem}
+details.dip{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:8px 0;margin:4px 0 10px}
+details.dip summary{font-size:.9rem}
+.rules[open] summary{margin-bottom:6px}
+#tl{position:absolute;left:0;top:0;display:block;max-width:none;pointer-events:none}
+#pin.blk{width:calc(100% / 24576);height:calc(100% / 12288);margin:0;background:rgba(255,224,0,.4);box-shadow:0 0 0 1px #000,0 0 0 2px #fff,0 0 0 3px #000}
+#mapwrap.fs{position:fixed;inset:0;z-index:1000;background:var(--bg);padding:max(10px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) max(10px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:4px;overflow:auto}
+#mapwrap.fs #scroller{max-height:none;flex:1 1 auto;min-height:0}
+#mapwrap.fs #info{min-height:0;margin:2px 0}
+.rules ul{margin:0 0 8px;padding-left:18px;font-size:.82rem;line-height:1.45}
+.rules li{margin-bottom:4px}
+.rules h3{font-size:.85rem;margin:10px 0 4px}
+.admrow{font-size:.8rem;padding:5px 0;border-bottom:1px solid var(--line)}
+.admrow button,#admbody>button{padding:2px 7px;font-size:.78rem;margin:3px 4px 0 0}
+.warn{color:#b3541e;font-size:.8rem;min-height:1em}
+#pl{position:absolute;inset:0;pointer-events:none;z-index:5}
+.pd{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #000,0 1px 4px rgba(0,0,0,.6);background:#888}
+.pd::after{content:attr(data-n);position:absolute;left:14px;top:-3px;font:600 11px/1 system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.7);padding:2px 4px;border-radius:3px;white-space:nowrap}
+.pd.cp{animation:pdp 1s ease-in-out infinite}
+.pd.dead{opacity:.45}
+@keyframes pdp{0%,100%{box-shadow:0 0 0 1px #000,0 0 0 3px #e53935}50%{box-shadow:0 0 0 1px #000,0 0 0 8px rgba(229,57,53,.2)}}
+@media (prefers-reduced-motion:reduce){.pd.cp{animation:none}}
+.nosec .c{border-color:transparent!important;background:transparent!important;outline-color:transparent}
+.nosec .c.sel{outline:3px solid #ffd400}
+.nosec .c::before,.nosec .c::after{display:none!important}
+.plrow{display:flex;align-items:center;gap:6px;font-size:.85rem;padding:3px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <main>
+  <div class="row" style="margin:0"><h1 style="margin:0">Earth Sector Control Map</h1><span id="lnk" class="sub" style="margin:0 0 0 8px">Connecting...</span></div>
+  <div id="lockbar" hidden style="background:#b3382c;color:#fff;border-radius:10px;padding:10px 12px;font-weight:600;margin:8px 0">The map is locked by the admin. Nothing can be captured, declared or changed until it is unlocked.</div>
+  <div class="sub">1:1500 map, 275-block sectors, 0,0 at the center. Unclaimed sectors are claimed instantly. To take an enemy sector your team must be at war with them (2 hour wait after declaring). The capture takes 20 minutes, then your team has a 90 minute cooldown before the next enemy capture.</div>
+  <div class="card">
+   <div class="row">
+    <label>You <input id="me" placeholder="Your name" maxlength="20" size="12"></label>
+    <label>Team <select id="myteam"></select></label>
+    <details class="snd"><summary>Sound</summary>
+     <div class="row" style="margin:6px 0 0">
+      <button id="snd" type="button">Sound: on</button>
+      <button id="pgb" type="button">Claim ping: on</button>
+      <label>Volume <input id="vol" type="range" min="0" max="100" value="60" style="width:100px"></label>
+     </div>
+    </details>
+   </div>
+   <details class="dip" open><summary>Teams and diplomacy</summary>
+    <div id="strip" class="row" style="margin-top:8px"></div>
+    <div class="sub" style="margin:0 0 6px">Tap a team to declare war, make peace, or propose an alliance.</div>
+    <div id="warbox"></div>
+   </details>
+   <div id="mapwrap">
+    <div id="mtools" class="row">
+     <label>Zoom <input id="zlog" type="range" min="0" max="377" value="0" style="width:110px"></label><input id="zoom" type="hidden" value="100">
+     <button id="rv" type="button">Reset view</button>
+     <label title="Zoom in down to single blocks and select exact blocks (Ctrl + scroll also zooms). Map detail loads automatically at every zoom."><input id="hr" type="checkbox"> High-res</label><span id="hrs" class="sub" style="margin:0"></span>
+     <label title="Show or hide the sector grid and its colors"><input id="secs" type="checkbox" checked> Sectors</label>
+     <span class="sub" style="margin:0">Find</span>
+     X <input id="fx" type="number" placeholder="0"> Z <input id="fz" type="number" placeholder="0"> <button id="go">Go</button>
+     <button id="fsb" type="button" style="margin-left:auto">Fullscreen</button>
+    </div>
+   <div id="scroller"><div id="map"><div id="pin"></div><div id="bg"></div></div></div>
+   <div id="coord">Hover the map for exact X / Z (click to pin a block).</div>
+   <div id="info">Tap a sector.</div>
+   <div id="cdline"></div>
+   <div class="row">
+    <button id="cap" class="pri">Capture</button>
+    <button id="abort" class="dng" hidden>Abort capture</button>
+    <button id="capital" hidden style="background:#ffc400;color:#3a2600;border-color:transparent;font-weight:600">Make capital</button>
+    <button id="clr" hidden>Unclaim sector</button>
+   </div>
+   <div id="warn" class="warn"></div>
+   </div>
+  </div>
+  <div class="card" style="margin-top:14px"><h2>Global news</h2><div class="sub">Captures, wars, peace deals, alliances, unclaims and capitals across the world, newest first.</div><div id="newsbox"></div></div>
+ </main>
+ <aside style="display:grid;gap:14px;align-content:start">
+  <div class="card"><h2>Active wars</h2><div id="wlist"></div></div>
+  <div class="card"><h2>Active captures</h2><div id="act" class="act"></div></div>
+  <div class="card"><h2>In the game</h2><div class="sub"> <b>/sector</b> shows your sector, <b>/sector join &lt;team&gt;</b> picks your team, <b>/sector capture</b> starts a 20 minute capture of the enemy sector you stand in.</div></div>
+  <div id="admtogw" class="row" hidden style="margin-top:14px"><button id="admtog" type="button"></button><span class="sub" style="margin:0">You are the map owner. With Admin mode off, everything affects you like any other player.</span></div>
+  <div class="card" id="adm" hidden><h2>Admin panel</h2><div class="sub">Only visible to you, the owner.</div><div id="admbody"></div></div>
+  <div class="card"><h2>Scoreboard</h2><div id="score"></div></div>
+  <details class="card rules"><summary>Rules</summary>
+   <h3>The map</h3>
+   <ul>
+    <li>The world is the 1:1500 Earth map. Every sector is 275 x 275 blocks, and 0,0 is the center of the map.</li>
+    <li>X grows to the east and Z grows to the south. A sector is floor(X / 275), floor(Z / 275).</li>
+   </ul>
+   <h3>In the game</h3>
+   <ul>
+    <li>/sector shows the sector you are standing in, its owner and any capture.</li>
+    <li>/sector join &lt;team&gt; picks your team (or put yourself on a vanilla scoreboard team with the same name). /sector leave undoes it.</li>
+    <li>/sector claim claims an unclaimed sector, /sector capture captures an enemy sector, /sector abort calls off your own team's capture in the sector you stand in.</li>
+    <li>Everything that shows in the Global news is also announced in game chat.</li>
+   </ul>
+   <h3>Capturing an unclaimed sector</h3>
+   <ul>
+    <li>Pick your name and team, tap a sector and press Capture.</li>
+    <li>It becomes yours right away. There is no timer, but each team has a 5 second cooldown between unclaimed captures.</li>
+   </ul>
+   <h3>Capturing an enemy sector</h3>
+   <ul>
+    <li>Your team must be at war with the sector's owner (see War below). In the game, stand inside the enemy sector and type /sector capture. The sector turns grey, a boss bar and a particle border show in game, and a live timer counts down on the map for everyone.</li>
+    <li>When the timer reaches zero, the sector becomes your team's.</li>
+    <li>You can't capture a sector your team already holds, or one that is already being captured.</li>
+    <li>Each team can run only one enemy capture at a time.</li>
+    <li>You have to stay inside the sector for the whole 20 minutes. If you leave it, die, leave the overworld or log out, the capture is aborted and your team gets the 90 minute cooldown.</li>
+   </ul>
+   <h3>War</h3>
+   <ul>
+    <li>To capture a sector that another team holds, your team must be at war with them. Tap their name above the map and press Declare war.</li>
+    <li>A new war has a 2 hour wait. You can't capture any of their sectors until it ends. The Active wars card shows the countdown.</li>
+    <li>Unclaimed sectors never need a war.</li>
+    <li>Wars go both ways, so either team can capture from the other once it starts.</li>
+    <li>A war ends only when both teams agree. One team presses Offer peace and the other presses Accept peace. An offer can be cancelled before it is accepted.</li>
+    <li>Captures already running when peace is made finish normally.</li>
+   </ul>
+   <h3>Sound</h3>
+   <ul>
+    <li>Everyone hears a very faint ping when someone claims an unclaimed sector. The Claim ping button turns it off on your device.</li>
+    <li>Everyone hears a sound and a voice when an enemy capture starts, finishes or is aborted, when a war is declared, begins or ends, when an alliance is formed, ended or put on notice, when a sector is unclaimed, and when the map is locked or unlocked.</li>
+    <li>Offers (peace, alliance, cancelling a sever) are private until the other team accepts.</li>
+    <li>The Sound button and Volume slider only change your own device. Browsers need one click on the page before they play sound.</li>
+   </ul>
+   <h3>Sector limits</h3>
+   <ul>
+    <li>The map owner can set a limit on how many sectors each team may hold. Your count shows under the map when a limit applies.</li>
+    <li>A team at its limit can't claim unclaimed sectors or start enemy captures until it drops below it.</li>
+   </ul>
+   <h3>Cooldown</h3>
+   <ul>
+    <li>After a capture ends or is aborted, your team has a 90 minute cooldown before it can start another enemy capture.</li>
+    <li>The cooldown starts when the capture ends, not when it begins.</li>
+    <li>The 90 minute cooldown only applies to enemy sectors. Unclaimed sectors only have the 5 second cooldown.</li>
+   </ul>
+   <h3>Aborting</h3>
+   <ul>
+    <li>Only the attacking team (or the admin) can press Abort capture. Defenders stop a capture in the game by killing the attacker or pushing them out of the sector.</li>
+    <li>The sector goes back to its original owner. The team that was capturing gets its 90 minute cooldown, counted from the moment of the abort.</li>
+   </ul>
+   <h3>Alliances</h3>
+   <ul>
+    <li>Tap a team above the map and press Propose alliance. They must press Accept alliance to make it official.</li>
+    <li>Teams that are at war can't propose or accept an alliance. End the war first.</li>
+    <li>Allies can't declare war on each other.</li>
+    <li>To leave an alliance, press Sever alliance. It ends 24 hours later, and until then you still can't declare war on that team. The notice can only be cancelled if both teams agree: one presses Ask to cancel sever and the other presses Agree to cancel sever.</li>
+    <li>If a team declares war on a nation, all of that nation's allies are dragged into the war against the attacker, with the same 2 hour wait. Each of those wars needs its own peace deal.</li>
+    <li>Allies of the attacker are not dragged in.</li>
+   </ul>
+   <h3>Locking</h3>
+   <ul>
+    <li>The map owner plays like everyone else (including the lock and the capital timer) until they switch Admin mode on.</li>
+    <li>The map owner can lock the map. While it is locked, players can only look: no capturing, aborting, unclaiming, war, peace, alliances, capitals or team changes.</li>
+    <li>Capture timers that are already running keep counting down.</li>
+   </ul>
+   <h3>Unclaiming</h3>
+   <ul>
+    <li>Anyone can press Unclaim sector on a claimed sector that isn't being captured. It becomes unclaimed again.</li>
+    <li>A capital can't be unclaimed right away. Unclaiming it starts a 24 hour timer (the capital shows a dashed border). The owning team can press Cancel capital release to stop it. When the timer ends the sector is unclaimed and the team has 24 more hours to name a new capital, or one of its sectors is chosen at random.</li>
+    <li>Everyone hears a sound and a voice, and it shows in the Global news.</li>
+   </ul>
+   <h3>Capitals</h3>
+   <ul>
+    <li>Each team can have one capital. Select a sector your team holds that isn't under attack and press Make capital.</li>
+    <li>A capital shows in gold with a star and a border in your team's color.</li>
+    <li>Remove capital doesn't work right away: the capital stays for 24 hours (dashed border) and is then removed. Press Cancel capital release to keep it. A team can only name a new capital when it has none, so moving one means removing it first.</li>
+    <li>A capital is captured like any other sector, with the same timers. If another team takes it, your team loses the capital and can name a new one. Winning the sector back doesn't restore it.</li>
+   </ul>
+   <h3>Good to know</h3>
+   <ul>
+    <li>Timers use each player's device clock, so they can differ by a few seconds.</li>
+    <li>The map owner can finish, cancel or restart captures, clear cooldowns, end wars and alliances, set sector limits, lock the map and wipe data if something goes wrong.</li>
+    <li>The map runs on trust. Play fair.</li>
+   </ul>
+  </details>
+  <details class="card"><summary>Add team</summary>
+   <div class="row" style="margin-top:8px"><input id="tn" placeholder="Team name" maxlength="20" size="12"><input id="tc" type="color" value="#d9534f"><button id="addt" class="pri">Add</button></div>
+  </details>
+  <div id="feed" class="feed" hidden></div>
+ </aside>
+</div>
+<script>
+// Connects the page to the game server instead of Claude: same db calls, backed by /api on this server.
+(function(){
+  const S={v:0,docs:{},subs:[],ready:false,ok:false};
+  let token="";
+  try{const q=new URLSearchParams(location.search).get("admin");if(q){localStorage.setItem("sm_token",q);history.replaceState(null,"",location.pathname)}token=localStorage.getItem("sm_token")||""}catch(e){}
+  const clone=o=>o===undefined?undefined:JSON.parse(JSON.stringify(o));
+  const snapDoc=p=>({exists:Object.prototype.hasOwnProperty.call(S.docs,p),id:p.split("/").pop(),data:()=>clone(S.docs[p])});
+  const snapCol=c=>({docs:Object.keys(S.docs).filter(p=>p.startsWith(c+"/")&&p.indexOf("/",c.length+1)<0).map(snapDoc)});
+  const sigDoc=p=>JSON.stringify(S.docs[p]===undefined?null:S.docs[p]);
+  const sigCol=c=>JSON.stringify(Object.keys(S.docs).filter(p=>p.startsWith(c+"/")&&p.indexOf("/",c.length+1)<0).map(p=>[p,S.docs[p]]));
+  function fire(){S.subs.forEach(s=>{const g=s.sig();if(g!==s.last){s.last=g;try{s.cb(s.snap())}catch(e){console.error(e)}}})}
+  function setStatus(ok){S.ok=ok;const el=document.getElementById("lnk");if(el){el.textContent=ok?"Live: connected to the game server":"Offline: can't reach the game server";el.style.color=ok?"#2e7d32":"#b3382c"}}
+  async function sync(){
+    try{
+      const r=await fetch("api/state?v="+S.v,{cache:"no-store"});if(!r.ok)throw 0;const j=await r.json();
+      if(j.docs){S.docs=j.docs;S.v=j.v;S.ready=true;fire()}else if(j.v!==undefined&&!S.ready){S.ready=true}
+      setStatus(true);
+    }catch(e){setStatus(false)}
+  }
+  let q=Promise.resolve();
+  function send(ops){
+    q=q.then(async()=>{
+      const r=await fetch("api/write",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ops,token})});
+      if(!r.ok){await sync();throw new Error("write refused")}
+      await sync();
+    });
+    return q.catch(e=>{throw e});
+  }
+  const api={
+    doc:p=>({
+      get:async()=>snapDoc(p),
+      set:v=>{S.docs[p]=clone(v);fire();return send([{op:"set",path:p,data:clone(v)}])},
+      delete:()=>{delete S.docs[p];fire();return send([{op:"delete",path:p}])},
+      onSnapshot:cb=>{const s={cb,sig:()=>sigDoc(p),snap:()=>snapDoc(p),last:null};s.last=s.sig();S.subs.push(s);setTimeout(()=>cb(s.snap()),0)}
+    }),
+    collection:c=>({
+      get:async()=>snapCol(c),
+      onSnapshot:cb=>{const s={cb,sig:()=>sigCol(c),snap:()=>snapCol(c),last:null};s.last=s.sig();S.subs.push(s);setTimeout(()=>cb(s.snap()),0)}
+    })
+  };
+  window.claude={use:async name=>{
+    if(name==="db"){
+      for(let i=0;i<40&&!S.ready;i++){await sync();if(S.ready)break;await new Promise(r=>setTimeout(r,250))}
+      return api;
+    }
+    if(name==="user"){
+      let owner=false;
+      try{if(token){const r=await fetch("api/whoami?token="+encodeURIComponent(token));owner=!!(await r.json()).owner}}catch(e){}
+      return {isOwner:async()=>owner};
+    }
+    return null;
+  }};
+  sync();setInterval(sync,1000);
+  window.__smState=S;
+})();
+</script>
+<script>
+const $=id=>document.getElementById(id);
+const SZ=275,W=24576,H=12288,X0=-W/2,Z0=-H/2,CAP_MS=20*60*1000,CD_MS=90*60*1000;
+const CX=[],CZ=[];for(let i=-45;i<=44;i++)CX.push(i);for(let j=-23;j<=22;j++)CZ.push(j);
+const TOTAL=CX.length*CZ.length;
+let locked=false,wipeStage=null,wipeSeen=null,als={};
+const AL_MS=24*60*60*1000;
+function alState(a,b){const d=als[wk(a,b)];if(!d)return null;if(d.status==="pending")return "pending";if(d.sever&&Date.now()>=d.sever.at+AL_MS)return "ended";return d.sever?"sever":"active"}
+function isAlly(a,b){const st=alState(a,b);return st==="active"||st==="sever"}
+function allyList(tid){return teams.filter(t=>t.id!==tid&&isAlly(tid,t.id)).map(t=>t.id)}
+function isLocked(){if(locked&&!isOwner){warn("The map is locked by the admin right now.");return true}return false}
+let wars={},warT=null,newsL={},lim={def:0,teams:{}};
+function holdCount(tid){let n=0;Object.values(secs).forEach(x=>{const e=eff(x);if(!e)return;if(e.team===tid)n++;if(e.active&&e.active.team===tid)n++});return n}
+function limitOf(tid){const t=lim.teams||{};const v=t[tid]!==undefined&&t[tid]!==null?+t[tid]:+lim.def||0;return v>0?v:0}
+function limitMsg(tid){const L=limitOf(tid);if(L&&holdCount(tid)>=L)return "Your team is at its limit of "+L+" sector"+(L>1?"s":"")+". Ask the map owner to raise it.";return ""}
+const myName=()=>{const t=team($("myteam").value);return t?t.name:"A team"};
+function news(kind,text,tm,id){if(!db)return;db.doc("news/"+(id||Date.now()+Math.random().toString(36).slice(2,6))).set({t:Date.now(),kind,text,tm:tm||""}).catch(()=>{})}
+const NEWS_L={alliance:"Alliance",lock:"Admin",unclaim:"Unclaimed",capture:"Captured",attack:"Attack",war:"War",peace:"Peace",capital:"Capital",abort:"Aborted"};
+let newsSig="";
+function renderNews(){
+  const items=Object.values(newsL).map(n=>({...n}));
+  Object.entries(secs).forEach(([k,sc])=>{const c=sc&&sc.cap;if(c&&Date.now()>=c.end&&team(c.team)){const o=team(sc.team);items.push({t:c.end,kind:"capture",tm:c.team,text:team(c.team).name+" captured ("+k.replace("_",", ")+(o?") from "+o.name:")")})}});
+  items.sort((a,b)=>b.t-a.t);const top=items.slice(0,30);
+  const mins=Math.floor(Date.now()/60000);
+  const sig=JSON.stringify([top.map(n=>n.t+n.text),teams.map(t=>t.id+t.color),mins]);
+  if(sig===newsSig)return;newsSig=sig;
+  const box=$("newsbox");box.innerHTML="";
+  if(!top.length){const d=document.createElement("div");d.className="sub";d.textContent="No news yet. Capture a sector or declare war to get things going.";box.appendChild(d);return}
+  top.forEach(n=>{
+    const d=document.createElement("div");d.className="nw";
+    const g=document.createElement("span");g.className="tag "+n.kind;g.textContent=NEWS_L[n.kind]||"News";
+    const m=document.createElement("span"),tt=team(n.tm);
+    if(tt){const dt=document.createElement("i");dt.className="dot";dt.style.background=tt.color;m.appendChild(dt)}
+    m.appendChild(document.createTextNode(n.text));
+    const tm=document.createElement("time"),ago=Date.now()-n.t;
+    tm.textContent=ago<60000?"just now":ago<3600000?Math.floor(ago/60000)+" min ago":ago<86400000?Math.floor(ago/3600000)+" h ago":new Date(n.t).toLocaleDateString([], {month:"short",day:"numeric"});
+    d.appendChild(g);d.appendChild(m);d.appendChild(tm);box.appendChild(d);
+  });
+}
+let db=null,isOwner=false,ownerReal=false,adminMode=false,teams=[],secs={},cds={},sel=null,els={},pendingDel=null,lastSig="";
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+$("me").value=store.get("sm_name")||"";$("me").oninput=()=>store.set("sm_name",$("me").value);
+const team=id=>teams.find(t=>t.id===id);
+const kk=(x,z)=>x+"_"+z;
+const fmt=ms=>{ms=Math.max(0,Math.ceil(ms/1000));const h=Math.floor(ms/3600),m=Math.floor(ms%3600/60),s=ms%60,p=n=>String(n).padStart(2,"0");return h?h+":"+p(m)+":"+p(s):m+":"+p(s)};
+function rect(cx,cz){return{x1:cx===-45?X0:cx*SZ,x2:cx===44?-X0:cx*SZ+SZ,z1:Math.max(cz*SZ,Z0),z2:Math.min(cz*SZ+SZ,-Z0)}}
+// effective state of a sector: finished captures count as owned by the capturer
+function eff(s){
+  if(!s)return null;
+  if(s.cap&&Date.now()>=s.cap.end)return{team:s.cap.team,by:s.cap.by,at:s.cap.end,active:null};
+  return{team:s.team,by:s.by,at:s.at,active:(s.cap&&Date.now()<s.cap.end)?s.cap:null};
+}
+const map=$("map"),frag=document.createDocumentFragment();
+CX.forEach(cx=>CZ.forEach(cz=>{
+  const r=rect(cx,cz),d=document.createElement("div");d.className="c";
+  d.style.left=((r.x1-X0)/W*100)+"%";d.style.top=((r.z1-Z0)/H*100)+"%";
+  d.style.width=((r.x2-r.x1)/W*100)+"%";d.style.height=((r.z2-r.z1)/H*100)+"%";
+  d.dataset.x=cx;d.dataset.z=cz;d.dataset.l=cx+","+cz;els[kk(cx,cz)]=d;frag.appendChild(d);
+}));
+map.appendChild(frag);
+const scr=$("scroller");let drag=null,dragged=false;
+scr.addEventListener("pointerdown",e=>{if(e.pointerType!=="mouse"||e.button!==0)return;drag={x:e.clientX,y:e.clientY,l:scr.scrollLeft,t:scr.scrollTop};dragged=false});
+window.addEventListener("pointermove",e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!dragged&&Math.hypot(dx,dy)<5)return;dragged=true;scr.scrollLeft=drag.l-dx;scr.scrollTop=drag.t-dy});
+window.addEventListener("pointerup",()=>{drag=null});
+scr.addEventListener("click",e=>{if(dragged){e.stopPropagation();e.preventDefault();dragged=false}},true);
+let pinPt=null;
+function bround(v){return Math.floor(v)}
+function blockAt(e){const r=map.getBoundingClientRect();const fx=(e.clientX-r.left)/r.width,fz=(e.clientY-r.top)/r.height;return{x:Math.max(X0,Math.min(-X0-1,bround(X0+fx*W))),z:Math.max(Z0,Math.min(-Z0-1,bround(Z0+fz*H)))}}
+function setPin(x,z){const p=$("pin");p.classList.toggle("blk",HR.on);p.style.display="block";const o=HR.on?0:.5;p.style.left=((x+o-X0)/W*100)+"%";p.style.top=((z+o-Z0)/H*100)+"%";pinPt={x,z}}
+map.onmousemove=e=>{const b=blockAt(e);$("coord").textContent="X "+b.x+"   Z "+b.z};
+map.onclick=e=>{const c=e.target.closest(".c");if(c){const b=blockAt(e);setPin(b.x,b.z);select(+c.dataset.x,+c.dataset.z)}};
+function select(cx,cz){
+  if(sel)els[kk(sel.x,sel.z)].classList.remove("sel");
+  sel={x:cx,z:cz};els[kk(cx,cz)].classList.add("sel");showInfo();
+}
+const WAR_MS=2*60*60*1000;
+const wk=(a,b)=>[a,b].sort().join("~");
+function warOf(a,b){return wars[wk(a,b)]}
+function warActive(w){return w&&Date.now()>=w.at+WAR_MS}
+let warSig="";
+function renderWar(force){
+  const box=$("warbox"),tid=$("myteam").value;
+  const list=Object.entries(wars).filter(([k,w])=>team(w.from)&&team(w.to));
+  const sig=JSON.stringify([warT,tid,Object.entries(als).map(([k,d])=>[k,alState(d.from,d.to),d.from,d.sever||null]),list.map(([k,w])=>[k,w.peace||{},warActive(w)]),teams.map(t=>t.id)]);
+  if(!force&&sig===warSig){box.querySelectorAll("[data-w]").forEach(n=>{const w=wars[n.dataset.w];if(w)n.textContent=warActive(w)?"":"war starts in "+fmt(w.at+WAR_MS-Date.now())});box.querySelectorAll("[data-a]").forEach(n=>{const d=als[n.dataset.a];if(d&&d.sever)n.textContent="ends in "+fmt(d.sever.at+AL_MS-Date.now())});return}
+  warSig=sig;box.innerHTML="";
+  const mk=(txt,fn,css)=>{const b=document.createElement("button");b.textContent=txt;if(css)b.style.cssText=css;b.onclick=fn;return b};
+  const line=()=>{const d=document.createElement("div");d.className="row";return d};
+  const T=warT&&warT!==tid&&team(warT)?team(warT):null;
+  if(T&&tid){
+    const d=line(),w=warOf(tid,T.id);
+    const lab=document.createElement("span");lab.textContent=T.name+": ";lab.style.fontWeight="600";d.appendChild(lab);
+    if(!w&&isAlly(tid,T.id)){const sp=document.createElement("span");sp.className="sub";sp.style.margin="0";sp.textContent="Allies. Sever the alliance (24 hour notice) before declaring war.";d.appendChild(sp)}
+    else if(!w)d.appendChild(mk("Declare war on "+T.name,()=>declareWar(T.id),"background:#c0392b;color:#fff;border-color:transparent"));
+    else{
+      const p=w.peace||{};
+      if(p[tid])d.appendChild(mk("Cancel peace offer",()=>peace(T.id,false)));
+      else if(p[T.id])d.appendChild(mk("Accept peace offer",()=>peace(T.id,true),"background:#2e7d32;color:#fff;border-color:transparent"));
+      else d.appendChild(mk("Offer peace",()=>peace(T.id,true)));
+      const sp=document.createElement("span");sp.className="sub";sp.style.margin="0";sp.textContent="already at war";d.appendChild(sp);
+    }
+    box.appendChild(d);
+    const ad=line(),st=alState(tid,T.id),al=als[wk(tid,T.id)];
+    const al0=document.createElement("span");al0.textContent="Alliance: ";al0.style.fontWeight="600";ad.appendChild(al0);
+    if((!st||st==="ended")&&warOf(tid,T.id)){const sp=document.createElement("span");sp.className="sub";sp.style.margin="0";sp.textContent="At war. End the war before proposing an alliance.";ad.appendChild(sp)}
+    else if(!st||st==="ended")ad.appendChild(mk("Propose alliance",()=>alProp(T.id)));
+    else if(st==="pending"){
+      if(al.from===tid){ad.appendChild(mk("Cancel proposal",()=>alAct(T.id,"drop")))}
+      else{ad.appendChild(mk("Accept alliance",()=>alAct(T.id,"accept"),"background:#2e7d32;color:#fff;border-color:transparent"));ad.appendChild(mk("Decline",()=>alAct(T.id,"drop")))}
+    }else if(st==="active")ad.appendChild(mk("Sever alliance (24h notice)",()=>alAct(T.id,"sever")));
+    else{const sp=document.createElement("span");sp.className="sub";sp.style.margin="0";sp.dataset.a=wk(tid,T.id);sp.textContent="ends in "+fmt(al.sever.at+AL_MS-Date.now());ad.appendChild(sp);const u=al.sever.undo||{};if(u[tid])ad.appendChild(mk("Withdraw cancel request",()=>alAct(T.id,"ununsever")));else if(u[T.id])ad.appendChild(mk("Agree to cancel sever",()=>alAct(T.id,"unsever"),"background:#2e7d32;color:#fff;border-color:transparent"));else ad.appendChild(mk("Ask to cancel sever",()=>alAct(T.id,"unsever")))}
+    box.appendChild(ad);
+  }else if(warT&&!tid){const d=line();d.textContent="Pick your team first.";box.appendChild(d)}
+  Object.entries(als).forEach(([k,d])=>{
+    const st=alState(d.from,d.to),a=team(d.from),b=team(d.to);if(!a||!b||st==="ended"||st==="pending")return;
+    const r=line();r.style.fontSize=".88rem";r.appendChild(document.createTextNode("ALLIANCE: "+a.name+" + "+b.name+(st==="sever"?", ending ":"")));
+    if(st==="sever"){const c=document.createElement("b");c.dataset.a=k;c.textContent="ends in "+fmt(d.sever.at+AL_MS-Date.now());r.appendChild(c)}
+    box.appendChild(r);
+  });
+}
+async function declareWar(oid){
+  if(isLocked())return;
+  const tid=$("myteam").value;if(!tid||!db)return db?warn("Pick your team first."):noDb();
+  if(warOf(tid,oid))return warn("You are already at war.");
+  if(isAlly(tid,oid))return warn("You are allied with "+team(oid).name+". Sever the alliance first. It ends 24 hours after you give notice.");
+  const by=$("me").value.trim().slice(0,20),now=Date.now();
+  const dragged=allyList(oid).filter(c=>c!==tid&&!isAlly(tid,c)&&!warOf(tid,c));
+  try{
+    await db.doc("wars/"+wk(tid,oid)).set({from:tid,to:oid,by,at:now,peace:{}});
+    for(const c of dragged)await db.doc("wars/"+wk(tid,c)).set({from:tid,to:c,by,at:now,peace:{},drag:true,via:oid});
+    news("war",myName()+" declared war on "+team(oid).name+(dragged.length?". Its allies "+dragged.map(c=>team(c).name).join(", ")+" are dragged into the war.":"")+" Fighting begins in 2 hours.",tid);
+    warn("");
+  }catch(e){fail()}
+}
+async function alProp(oid){
+  if(isLocked())return;const tid=$("myteam").value;if(!tid||!db)return;
+  if(alState(tid,oid)&&alState(tid,oid)!=="ended")return warn("There is already an alliance or proposal with this team.");
+  if(warOf(tid,oid))return warn("You can't ally with a team you are at war with.");
+  try{await db.doc("alliances/"+wk(tid,oid)).set({from:tid,to:oid,status:"pending",at:Date.now()});warn("")}catch(e){fail()}
+}
+async function alAct(oid,act){
+  if(isLocked())return;const tid=$("myteam").value;if(!tid||!db)return;const k=wk(tid,oid),d=als[k];if(!d)return;
+  try{
+    if(act==="accept"){if(warOf(tid,oid))return warn("You can't ally with a team you are at war with.");await db.doc("alliances/"+k).set({from:d.from,to:d.to,status:"active",at:Date.now()});news("alliance",myName()+" and "+team(oid).name+" are now allies",tid)}
+    else if(act==="drop"){await db.doc("alliances/"+k).delete()}
+    else if(act==="sever"){await db.doc("alliances/"+k).set({...d,sever:{by:tid,at:Date.now()}});news("alliance",myName()+" is severing its alliance with "+team(oid).name+". It ends in 24 hours.",tid)}
+    else if(act==="unsever"&&d.sever&&alState(tid,oid)==="sever"){
+      const u={...(d.sever.undo||{})};u[tid]=true;
+      if(u[d.from]&&u[d.to]){const n={...d};delete n.sever;await db.doc("alliances/"+k).set(n);news("alliance",myName()+" and "+team(oid).name+" agreed to keep their alliance. The sever is cancelled.",tid)}
+      else{await db.doc("alliances/"+k).set({...d,sever:{...d.sever,undo:u}});}
+    }
+    else if(act==="ununsever"&&d.sever){const u={...(d.sever.undo||{})};delete u[tid];await db.doc("alliances/"+k).set({...d,sever:{...d.sever,undo:u}})}
+    warn("");
+  }catch(e){fail()}
+}
+async function peace(oid,on){
+  if(isLocked())return;
+  const tid=$("myteam").value,k=wk(tid,oid),w=wars[k];if(!w||!db)return;
+  const p={...(w.peace||{})};
+  try{
+    if(on){p[tid]=true;if(p[w.from]&&p[w.to]){await db.doc("wars/"+k).delete();news("peace",myName()+" and "+team(oid).name+" agreed to peace. The war is over.",tid);return warn("")}}else delete p[tid];
+    await db.doc("wars/"+k).set({...w,peace:p});warn("");
+  }catch(e){fail()}
+}
+let wlSig="";
+function renderWarCard(){
+  const box=$("wlist");if(!box)return;
+  const list=Object.entries(wars).filter(([k,w])=>team(w.from)&&team(w.to)).sort((a,b)=>b[1].at-a[1].at);
+  const sig=JSON.stringify([list.map(([k,w])=>[k,w.at,warActive(w),w.peace||{}]),teams.map(t=>t.id+t.name+t.color)]);
+  if(sig===wlSig){box.querySelectorAll("[data-wc]").forEach(n=>{const w=wars[n.dataset.wc];if(w&&!warActive(w))n.textContent="Starts in "+fmt(w.at+WAR_MS-Date.now())});return}
+  wlSig=sig;box.innerHTML="";
+  if(!list.length){const d=document.createElement("div");d.className="sub";d.textContent="No wars. Peace everywhere for now.";box.appendChild(d);return}
+  list.forEach(([k,w])=>{
+    const a=team(w.from),b=team(w.to),on=warActive(w),p=w.peace||{};
+    const d=document.createElement("div");d.className="wr";
+    const vs=document.createElement("div");vs.className="vs";
+    [[a,""],[null," vs "],[b,""]].forEach(([t,tx])=>{if(t){const dt=document.createElement("i");dt.className="sw";dt.style.background=t.color;vs.appendChild(dt);vs.appendChild(document.createTextNode(t.name))}else vs.appendChild(document.createTextNode(tx))});
+    d.appendChild(vs);
+    const st=document.createElement("div");
+    const chip=document.createElement("span");chip.className="st "+(on?"live":"pend");chip.textContent=on?"At war":"Waiting";st.appendChild(chip);
+    if(!on){const c=document.createElement("b");c.dataset.wc=k;c.textContent="Starts in "+fmt(w.at+WAR_MS-Date.now());st.appendChild(c)}
+    else{const c=document.createElement("span");c.textContent="Captures allowed";st.appendChild(c)}
+    d.appendChild(st);
+    const meta=[];
+    meta.push("Declared by "+a.name+(w.by?" ("+w.by+")":"")+", "+new Date(w.at).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}));
+    if(w.drag&&team(w.via))meta.push(b.name+" joined as an ally of "+team(w.via).name);
+    if(p[w.from]&&!p[w.to])meta.push(a.name+" offered peace");
+    else if(p[w.to]&&!p[w.from])meta.push(b.name+" offered peace");
+    const m=document.createElement("div");m.className="meta";m.textContent=meta.join(". ")+".";d.appendChild(m);
+    box.appendChild(d);
+  });
+}
+function showInfo(){
+  renderWar();renderWarCard();renderNews();
+  const tid=$("myteam").value,until=cds[tid]||0;
+  const mine=Object.values(secs).map(x=>eff(x)).find(x=>x&&x.active&&x.active.team===tid);
+  $("cdline").textContent=!tid?"":(mine?"Your team is capturing a sector ("+fmt(mine.active.end-Date.now())+" left). The 90 minute cooldown starts when it ends or is aborted.":(until>Date.now()?"Cooldown: your team can start another enemy capture in "+fmt(until-Date.now())+".":"Your team is ready to capture."));
+  if(tid&&limitOf(tid))$("cdline").textContent+="  Your team holds "+holdCount(tid)+" of "+limitOf(tid)+" allowed sectors.";
+  {const se=sel&&eff(secs[kk(sel.x,sel.z)]);$("clr").hidden=!(se&&team(se.team))}
+  if(!sel){$("abort").hidden=true;$("capital").hidden=true;return}
+  const r=rect(sel.x,sel.z),s=secs[kk(sel.x,sel.z)],e=eff(s),t=e&&team(e.team);
+  let txt="Sector ("+sel.x+", "+sel.z+")  |  X "+r.x1+" to "+r.x2+", Z "+r.z1+" to "+r.z2+"  |  ";
+  if(e&&e.active){const c=team(e.active.team);txt+=(c?c.name:"A team")+" is capturing it from "+(t?t.name:"unknown")+", "+fmt(e.active.end-Date.now())+" left"}
+  else txt+=t?"Held by "+t.name+(e.by?" (captured by "+e.by+")":""):"Unclaimed";
+  if(pinPt)txt+="  |  "+(HR.on?"Selected block":"Pinned block")+": X "+pinPt.x+", Z "+pinPt.z;
+  $("info").textContent=txt;
+  $("abort").hidden=!(e&&e.active);
+  const c0=caps[tid],cs=c0&&eff(secs[c0.k]),has=!!(cs&&cs.team===tid&&cs.at===c0.at),isc=capTeam(kk(sel.x,sel.z),e)===tid;
+  $("capital").hidden=!(tid&&e&&e.team===tid&&!e.active);
+  const rel=isc&&caps[tid].rel;
+  $("capital").textContent=rel?"Cancel capital release":(isc?"Remove capital":"Make capital");
+  if(has&&!isc&&!isOwner)$("capital").hidden=true;
+  {const ce=e&&capRel(kk(sel.x,sel.z),e);if(ce)$("info").textContent+="  |  Capital "+(ce.mode==="remove"?"removal":"release")+" in "+fmt(ce.at+DAY_MS-Date.now());
+   const cw=tid&&caps[tid]&&caps[tid].wait;if(cw&&e&&e.team===tid)$("info").textContent+="  |  Your team has no capital. Name one within "+fmt(cw+DAY_MS-Date.now())+" or one is chosen at random."}
+  $("cap").textContent=(t&&e.team!==tid)?(isOwner?"Start 20 min capture (admin)":"Capture in game: /sector capture"):"Capture";
+}
+let caps={};
+function capTeam(k,e){if(!e)return null;const c=caps[e.team];return(c&&c.k===k&&c.at===e.at)?e.team:null}
+// capital release: unclaiming a capital starts a 24 h timer, then the team has 24 h to name a new capital or one is picked at random
+const DAY_MS=24*60*60*1000;
+const capRel=(k,e)=>{const t=capTeam(k,e);return t&&caps[t].rel?caps[t].rel:null};
+const sname=k=>"("+k.replace("_",", ")+")";
+function hashStr(x){let h=2166136261;for(let i=0;i<x.length;i++){h^=x.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+let capBusy=false,secsLoaded=false;
+async function capTick(){
+  if(!db||capBusy||!secsLoaded)return;capBusy=true;
+  try{
+    for(const tid of Object.keys(caps)){
+      const c=caps[tid],tm=team(tid);if(!tm)continue;
+      const now=Date.now();
+      let act=null;
+      if(c.rel&&c.k){
+        const e=eff(secs[c.k]),due=now>=c.rel.at+DAY_MS;
+        if(!e)act=(due&&c.rel.mode!=="remove")?"waitonly":"drop";        // sector already unclaimed (maybe by another page finishing the release)
+        else if(e.team!==tid||e.at!==c.at)act="drop";                      // capital was captured by another team
+        else if(due&&c.rel.mode==="remove")act="remove";
+        else if(due&&!e.active)act="release";
+      }else if(c.wait&&now>=c.wait+DAY_MS)act="pick";
+      if(!act)continue;
+      // re-read the capital so two open pages don't act on an old copy
+      const fr=await db.doc("capitals/"+tid).get();
+      if(!fr.exists||JSON.stringify(fr.data())!==JSON.stringify(c))continue;
+      if(act==="drop")await db.doc("capitals/"+tid).delete();
+      else if(act==="waitonly")await db.doc("capitals/"+tid).set({k:"",at:0,wait:c.rel.at+DAY_MS});
+      else if(act==="remove"){
+        await db.doc("capitals/"+tid).delete();
+        news("capital",tm.name+"'s capital "+sname(c.k)+" was removed.",tid,"capd"+tid+c.rel.at);
+      }else if(act==="release"){
+        const wait=c.rel.at+DAY_MS;
+        await db.doc("capitals/"+tid).set({k:"",at:0,wait});
+        await db.doc("sectors/"+c.k).delete();
+        news("capital",tm.name+"'s capital "+sname(c.k)+" was released. They have 24 hours to name a new capital or one is chosen at random.",tid,"capr"+tid+wait);
+      }else if(act==="pick"){
+        const cand=Object.entries(secs).map(([k,x])=>[k,eff(x)]).filter(([k,e])=>e&&e.team===tid&&!e.active).map(([k])=>k).sort();
+        if(!cand.length){await db.doc("capitals/"+tid).delete();continue}
+        const k=cand[hashStr(tid+"|"+c.wait)%cand.length],e=eff(secs[k]);
+        await db.doc("capitals/"+tid).set({k,at:e.at});
+        news("capital",tm.name+" didn't name a new capital in time, so "+sname(k)+" was chosen at random.",tid,"capx"+tid+c.wait);
+      }
+    }
+  }catch(e){}
+  capBusy=false;
+}
+// capital timers are run by the game server
+let admSig="";
+function renderAdmin(force){
+  const card=$("adm");card.hidden=!isOwner;if(!isOwner)return;
+  const now=Date.now();
+  const act=Object.entries(secs).map(([k,s])=>[k,s,eff(s)]).filter(([k,s,e])=>e&&e.active);
+  const busy=new Set(act.map(([k,s,e])=>e.active.team));
+  const cdl=Object.entries(cds).filter(([t,u])=>u>now&&!busy.has(t));
+  const sig=JSON.stringify([act.map(([k,s,e])=>k+e.active.end),cdl.map(([t,u])=>t+u),teams.map(t=>t.id+t.name),Object.entries(wars).map(([k,w])=>k+w.at+warActive(w)),lim,locked,wipeStage,Object.entries(als).map(([k,d])=>k+alState(d.from,d.to)),Object.entries(caps).map(([t,c])=>t+(c.rel?c.rel.at:"")+(c.wait||""))]);
+  const b=$("admbody");
+  if(sig===admSig&&!force){b.querySelectorAll("[data-end]").forEach(x=>{x.textContent=fmt(+x.dataset.end-Date.now())});return}
+  admSig=sig;b.innerHTML="";
+  {const d=document.createElement("div");d.className="admrow";const lb=document.createElement("button");lb.textContent=locked?"Unlock map":"Lock map (stop all activity)";lb.dataset.act="lock";lb.style.cssText=locked?"background:#2e7d32;color:#fff;border-color:transparent":"background:#b3382c;color:#fff;border-color:transparent";d.appendChild(lb);const sp=document.createElement("div");sp.className="sub";sp.textContent=locked?"The map is locked. Players can only look.":"Locking stops players from capturing, aborting, unclaiming, declaring war, making peace, making alliances, setting capitals and editing teams. Running capture timers keep counting.";d.appendChild(sp);b.appendChild(d)}
+  const nm=id=>{const t=team(id);return t?t.name:"?"};
+  const head=txt=>{const h=document.createElement("div");h.className="sub";h.style.margin="8px 0 2px";h.style.fontWeight="600";h.textContent=txt;b.appendChild(h)};
+  const note=txt=>{const d=document.createElement("div");d.className="sub";d.textContent=txt;b.appendChild(d)};
+  const row=(label,endMs,btns)=>{
+    const d=document.createElement("div");d.className="admrow";d.appendChild(document.createTextNode(label+" "));
+    if(endMs){const sp=document.createElement("b");sp.dataset.end=endMs;sp.textContent=fmt(endMs-now);d.appendChild(sp)}
+    d.appendChild(document.createElement("br"));
+    btns.forEach(([text,a,k,tid])=>{const bt=document.createElement("button");bt.textContent=text;bt.dataset.act=a;if(k)bt.dataset.k=k;if(tid)bt.dataset.t=tid;d.appendChild(bt)});
+    b.appendChild(d)};
+  head("Active captures");
+  if(!act.length)note("None.");
+  act.forEach(([k,s,e])=>row("("+k.replace("_",", ")+") "+nm(e.active.team)+" taking from "+nm(e.team)+":",e.active.end,[["Finish now","finish",k],["Cancel (no cooldown)","cancel",k],["Restart 20:00","restart",k]]));
+  head("Team cooldowns");
+  busy.forEach(t=>note(nm(t)+": capturing now, cooldown starts when it ends"));
+  if(!cdl.length&&!busy.size)note("None.");
+  cdl.forEach(([t,u])=>row(nm(t)+" cooldown:",u,[["Clear","cdclear",null,t]]));
+  if(cdl.length){const bt=document.createElement("button");bt.textContent="Clear all cooldowns";bt.dataset.act="cdall";b.appendChild(bt)}
+  head("Wars");
+  const wl=Object.entries(wars).filter(([k,w])=>team(w.from)&&team(w.to));
+  if(!wl.length)note("None.");
+  wl.forEach(([k,w])=>{
+    const pend=!warActive(w),p=w.peace||{};
+    const ps=p[w.from]&&!p[w.to]?" ("+nm(w.from)+" offers peace)":p[w.to]&&!p[w.from]?" ("+nm(w.to)+" offers peace)":"";
+    row(nm(w.from)+" vs "+nm(w.to)+ps+(pend?", war starts in":": war active"),pend?w.at+WAR_MS:0,pend?[["Skip wait, start war now","warskip",k],["End war","warend",k]]:[["End war","warend",k]]);
+  });
+  head("Alliances");
+  const alr=Object.entries(als).filter(([k,d])=>team(d.from)&&team(d.to)&&alState(d.from,d.to)!=="ended");
+  if(!alr.length)note("None.");
+  alr.forEach(([k,d])=>{const st=alState(d.from,d.to);row(nm(d.from)+" + "+nm(d.to)+": "+(st==="pending"?"proposal":st==="active"?"allied":"ending, ends in"),st==="sever"?d.sever.at+AL_MS:0,(st==="sever"?[["End now","alend",k],["Cancel sever","alkeep",k]]:[["End alliance","aldel",k]]))});
+  head("Capital timers");
+  const cpl=Object.entries(caps).filter(([t,c])=>team(t)&&((c.rel&&c.k)||c.wait));
+  if(!cpl.length)note("None.");
+  cpl.forEach(([t,c])=>{
+    if(c.rel)row(nm(t)+" capital ("+c.k.replace("_",", ")+") "+(c.rel.mode==="remove"?"removal":"release")+" in",c.rel.at+DAY_MS,[["End timer now","capend",null,t],["Cancel","capcancel",null,t]]);
+    else row(nm(t)+" must name a new capital, or one is chosen at random in",c.wait+DAY_MS,[["End timer now (pick random)","capend",null,t]]);
+  });
+  head("Wipe data");
+  if(!wipeStage){
+    note("Deletes saved data. This can't be undone.");
+    [["Wipe map data","wipe1","map"],["Wipe everything incl. teams","wipe1","all"]].forEach(([tx,a,w])=>{const bt=document.createElement("button");bt.textContent=tx;bt.dataset.act=a;bt.dataset.w=w;b.appendChild(bt)});
+  }else{
+    const w=document.createElement("div");w.className="sub";w.style.color="#b3382c";w.style.fontWeight="600";
+    w.textContent=wipeStage==="map"?"Are you sure? This deletes every claim, capital, capture, cooldown, war and news item. Teams and limits stay.":"Are you sure? This deletes everything: claims, capitals, captures, cooldowns, wars, news, teams and limits.";b.appendChild(w);
+    const y=document.createElement("button");y.textContent="Yes, wipe it";y.dataset.act="wipe2";y.style.cssText="background:#b3382c;color:#fff;border-color:transparent";b.appendChild(y);
+    const n=document.createElement("button");n.textContent="Cancel";n.dataset.act="wipeno";b.appendChild(n);
+  }
+  head("Sector limits");
+  note("Most sectors a team may hold. 0 means no limit. Leave a team blank to use the default.");
+  const lr=(label,id,val,ph)=>{const d=document.createElement("div");d.className="admrow";d.appendChild(document.createTextNode(label+" "));const i=document.createElement("input");i.type="number";i.min="0";i.style.width="70px";i.dataset.lt=id;if(val!==undefined&&val!==null&&val!=="")i.value=val;if(ph)i.placeholder=ph;d.appendChild(i);b.appendChild(d)};
+  lr("Default","__def",lim.def||0);
+  teams.forEach(t=>lr(t.name+" (holds "+holdCount(t.id)+")",t.id,(lim.teams||{})[t.id],"default"));
+  const sb=document.createElement("button");sb.textContent="Save limits";sb.dataset.act="limsave";b.appendChild(sb);
+}
+$("admbody").addEventListener("click",async e=>{
+  const bt=e.target.closest("button");if(!bt||!db||!isOwner)return;
+  const a=bt.dataset.act,k=bt.dataset.k,t=bt.dataset.t;
+  try{
+    if(a==="capend"){const c=caps[t];if(!c)return;
+      if(c.rel)await db.doc("capitals/"+t).set({...c,rel:{...c.rel,at:Date.now()-DAY_MS}});
+      else if(c.wait)await db.doc("capitals/"+t).set({...c,wait:Date.now()-DAY_MS});
+      }
+    else if(a==="capcancel"){const c=caps[t];if(c&&c.rel)await db.doc("capitals/"+t).set({k:c.k,at:c.at})}
+    else if(a==="wipe1"){wipeStage=bt.dataset.w;admSig=""}
+    else if(a==="wipeno"){wipeStage=null;admSig=""}
+    else if(a==="wipe2"){
+      const all=wipeStage==="all";wipeStage=null;admSig="";
+      await db.doc("config/wipe").set({at:Date.now()});
+      const cols=["sectors","cooldowns","capitals","wars","news","alliances"];
+      for(const c of cols){const sn=await db.collection(c).get();await Promise.all(sn.docs.map(d=>db.doc(c+"/"+d.id).delete()))}
+      if(all){await db.doc("config/main").delete();await db.doc("config/limits").delete()}
+      await db.doc("config/lock").delete();
+      news("lock",all?"The admin wiped all data, including teams.":"The admin wiped the map. Everything starts fresh.");
+    }
+    else if(a==="aldel"){await db.doc("alliances/"+k).delete()}
+    else if(a==="alend"){const d=als[k];if(d)await db.doc("alliances/"+k).delete()}
+    else if(a==="alkeep"){const d=als[k];if(d){const n={...d};delete n.sever;await db.doc("alliances/"+k).set(n)}}
+    else if(a==="lock"){const on=!locked;await db.doc("config/lock").set({on,at:Date.now()});news("lock",on?"The admin locked the map. All activity is stopped.":"The admin unlocked the map. Activity can continue.");admSig=""}
+    else if(a==="limsave"){const nl={def:0,teams:{}};$("admbody").querySelectorAll("input[data-lt]").forEach(i=>{const v=i.value.trim();if(i.dataset.lt==="__def")nl.def=Math.max(0,Math.floor(+v)||0);else if(v!==""&&!isNaN(+v))nl.teams[i.dataset.lt]=Math.max(0,Math.floor(+v))});await db.doc("config/limits").set(nl);admSig="";warn("")}
+    else if(a==="finish"){const s=secs[k];if(!s||!s.cap||Date.now()>=s.cap.end)return;const end=Date.now();await db.doc("sectors/"+k).set({team:s.team,by:s.by||"",at:s.at||0,cap:{...s.cap,end}});await db.doc("cooldowns/"+s.cap.team).set({until:end+CD_MS})}
+    else if(a==="cancel"||a==="restart"){
+      const s=secs[k];if(!s||!s.cap||Date.now()>=s.cap.end)return;
+      if(a==="cancel"){await db.doc("sectors/"+k).set({team:s.team,by:s.by||"",at:s.at||0});await db.doc("cooldowns/"+s.cap.team).delete()}
+      else{const start=Date.now(),end=start+CAP_MS;await db.doc("sectors/"+k).set({team:s.team,by:s.by||"",at:s.at||0,cap:{...s.cap,start,end}});await db.doc("cooldowns/"+s.cap.team).set({until:end+CD_MS})}
+    }else if(a==="warskip"){const w=wars[k];if(w)await db.doc("wars/"+k).set({...w,at:Date.now()-WAR_MS})}
+    else if(a==="warend"){await db.doc("wars/"+k).delete()}
+    else if(a==="cdclear"){await db.doc("cooldowns/"+t).delete()}
+    else if(a==="cdall"){for(const id of Object.keys(cds))await db.doc("cooldowns/"+id).delete()}
+    warn("");
+  }catch(err){fail()}
+});
+function renderActive(){
+  const a=$("act");a.innerHTML="";let n=0;
+  Object.entries(secs).forEach(([k,s])=>{
+    const e=eff(s);if(!e||!e.active)return;n++;
+    const d=document.createElement("div"),c=team(e.active.team),o=team(e.team);
+    d.textContent="("+k.replace("_",", ")+") "+(c?c.name:"?")+" taking from "+(o?o.name:"?")+": "+fmt(e.active.end-Date.now());
+    a.appendChild(d);
+  });
+  if(!n)a.textContent="None right now.";
+  renderAdmin();
+}
+function paint(){
+  const counts={};
+  CX.forEach(cx=>CZ.forEach(cz=>{
+    const k=kk(cx,cz),e=eff(secs[k]),t=e&&team(e.team),d=els[k];
+    d.style.background=(e&&e.active)?"#808080cc":(t?t.color+"a6":"transparent");d.style.borderColor=(e&&(e.active||t))?"rgba(255,255,255,.9)":"";if(e&&e.active)d.dataset.t=fmt(e.active.end-Date.now());else delete d.dataset.t;
+    const ct=capTeam(k,e);
+    if(ct&&!e.active){d.style.background="#ffc400cc";d.style.borderColor=t?t.color:"";d.style.borderWidth="3px"}else d.style.borderWidth="";
+    if(ct)d.dataset.c="1";else delete d.dataset.c;
+    d.style.borderStyle=(ct&&capRel(k,e))?"dashed":"";
+    if(t)counts[t.id]=(counts[t.id]||0)+1;
+  }));
+  const sc=$("score");sc.innerHTML="";
+  teams.slice().sort((a,b)=>(counts[b.id]||0)-(counts[a.id]||0)).forEach(t=>{
+    const d=document.createElement("div");d.className="score";
+    const l=document.createElement("span"),sw=document.createElement("i");sw.className="sw";sw.style.background=t.color;
+    l.appendChild(sw);l.appendChild(document.createTextNode(t.name));
+    const n=document.createElement("span"),b=document.createElement("b");b.textContent=(counts[t.id]||0)+" / "+TOTAL+" ";
+    const x=document.createElement("button");x.textContent=pendingDel===t.id?"sure?":"x";
+    x.onclick=()=>{if(pendingDel===t.id){pendingDel=null;saveTeams(teams.filter(q=>q.id!==t.id))}else{pendingDel=t.id;paint()}};
+    n.appendChild(b);n.appendChild(x);d.appendChild(l);d.appendChild(n);sc.appendChild(d);
+  });
+  if(!teams.length)sc.textContent="No teams yet. Add one below.";
+  const st=$("strip");st.innerHTML="";
+  teams.slice().sort((a,b)=>(counts[b.id]||0)-(counts[a.id]||0)).forEach(t=>{const s=document.createElement("span");s.style.cssText="display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font-weight:600;font-size:.9rem;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6);background:"+t.color;s.textContent=t.name+": "+(counts[t.id]||0);s.style.cursor="pointer";if(warT===t.id)s.style.outline="3px solid var(--fg,#000)";s.onclick=()=>{warT=warT===t.id?null:t.id;paint();renderWar(true)};st.appendChild(s)});
+  const ms=$("myteam"),cur=ms.value||store.get("sm_team")||"";ms.innerHTML="";
+  teams.forEach(t=>{const o=document.createElement("option");o.value=t.id;o.textContent=t.name;ms.appendChild(o)});
+  if(team(cur))ms.value=cur;
+  const f=$("feed");f.innerHTML="";
+  Object.entries(secs).map(([k,s])=>[k,eff(s)]).filter(([k,e])=>e&&e.at&&team(e.team)).sort((a,b)=>b[1].at-a[1].at).slice(0,12).forEach(([k,e])=>{
+    const d=document.createElement("div");
+    d.textContent=(e.by||"Someone")+" took ("+k.replace("_",", ")+") for "+team(e.team).name+" ";
+    const tm=document.createElement("time");tm.textContent=new Date(e.at).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+    d.appendChild(tm);f.appendChild(d);
+  });
+  renderActive();showInfo();if(typeof plDraw==="function")plDraw();
+}
+function applyAdmin(){
+  isOwner=ownerReal&&adminMode;
+  $("admtogw").hidden=!ownerReal;
+  $("admtog").textContent=adminMode?"Admin mode: ON (turn off)":"Admin mode: OFF (turn on)";
+  $("admtog").className=adminMode?"dng":"";
+  if(typeof renderAdmin==="function"){try{renderAdmin(true)}catch(e){}}
+  try{showInfo()}catch(e){}
+}
+$("admtog").onclick=()=>{adminMode=!adminMode;try{localStorage.setItem("sm_admin",adminMode?"on":"off")}catch(e){}applyAdmin()};
+const warn=m=>{$("warn").textContent=m};
+const fail=()=>warn("Couldn't save. Ask the map owner to share it with you as a Contributor.");
+const noDb=()=>warn("Live sync isn't available. Open the link while signed in to Claude.");
+async function saveTeams(next){if(!db)return noDb();if(isLocked())return;
+  try{
+    const gone=teams.filter(t=>!next.some(n=>n.id===t.id)).map(t=>t.id);
+    await db.doc("config/main").set({teams:next});
+    for(const id of gone){
+      for(const k of Object.keys(wars))if(k.split("~").includes(id))await db.doc("wars/"+k).delete();
+      for(const k of Object.keys(als))if(k.split("~").includes(id))await db.doc("alliances/"+k).delete();
+      if(caps[id])await db.doc("capitals/"+id).delete();
+      if(cds[id])await db.doc("cooldowns/"+id).delete();
+    }
+    warn("");
+  }catch(e){fail()}
+}
+$("addt").onclick=()=>{const n=$("tn").value.trim();if(!n)return;
+  const id=n.toLowerCase().replace(/[^a-z0-9]/g,"")+Math.random().toString(36).slice(2,5);
+  saveTeams([...teams,{id,name:n,color:$("tc").value}]);$("tn").value=""};
+$("myteam").onchange=()=>{store.set("sm_team",$("myteam").value);showInfo();renderWar(true)};
+$("cap").onclick=async()=>{
+  if(isLocked())return;
+  if(!sel)return warn("Tap a sector first.");
+  const tid=$("myteam").value;if(!tid)return warn("Add and pick a team first.");
+  if(!db)return noDb();
+  store.set("sm_team",tid);
+  const k=kk(sel.x,sel.z),e=eff(secs[k]),name=$("me").value.trim().slice(0,20);
+  try{
+    if(!e||!team(e.team)){
+      {const m=limitMsg(tid);if(m)return warn(m)}
+      const last=Math.max(0,...Object.values(secs).filter(x=>x&&x.team===tid&&!x.cap).map(x=>x.at||0)),left=last+5000-Date.now();
+      if(left>0)return warn("Wait "+Math.ceil(left/1000)+" more second"+(left>1000?"s":"")+" before claiming another unclaimed sector.");
+      await db.doc("sectors/"+k).set({team:tid,by:name,at:Date.now()});news("capture",(name||"Someone")+" claimed ("+sel.x+", "+sel.z+") for "+myName(),tid);return warn("")}
+    if(e.team===tid)return warn("Your team already holds this sector.");
+    if(e.active)return warn("This sector is already being captured.");
+    if(!isOwner)return warn("Enemy captures start in the game. Stand inside the sector and type /sector capture.");
+    {const m=limitMsg(tid);if(m)return warn(m)}
+    const w=warOf(tid,e.team);
+    if(!w)return warn("You must declare war on "+(team(e.team)?team(e.team).name:"that team")+" before capturing their sectors. Tap their name above the map.");
+    if(!warActive(w))return warn("The war with "+team(e.team).name+" starts in "+fmt(w.at+WAR_MS-Date.now())+". You can't capture their sectors until then.");
+    const until=cds[tid]||0;
+    if(Object.values(secs).map(x=>eff(x)).some(x=>x&&x.active&&x.active.team===tid))return warn("Your team is already capturing a sector. The cooldown starts when it ends or is aborted.");
+    if(until>Date.now())return warn("Your team is on cooldown for another "+fmt(until-Date.now())+".");
+    const start=Date.now(),end=start+CAP_MS;
+    await db.doc("sectors/"+k).set({team:e.team,by:e.by||"",at:e.at||0,cap:{team:tid,by:name,start,end}});
+    await db.doc("cooldowns/"+tid).set({until:end+CD_MS});
+    news("attack",myName()+" began capturing ("+sel.x+", "+sel.z+") from "+team(e.team).name+". It will fall in 20 minutes.",tid);
+    warn("");
+  }catch(err){fail()}
+};
+$("capital").onclick=async()=>{
+  if(isLocked())return;
+  if(!sel||!db)return;
+  const tid=$("myteam").value,k=kk(sel.x,sel.z),e=eff(secs[k]);
+  if(!tid||!e||e.team!==tid||e.active)return warn("Your team must hold this sector, and it can't be under attack.");
+  try{
+    const c0=caps[tid],cur=c0&&c0.k&&capTeam(c0.k,eff(secs[c0.k]))===tid;
+    if(capTeam(k,e)===tid&&c0.rel){await db.doc("capitals/"+tid).set({k,at:e.at});news("capital",myName()+" cancelled the release of its capital "+sname(k),tid)}
+    else if(capTeam(k,e)===tid){
+      if(isOwner)await db.doc("capitals/"+tid).delete();
+      else{await db.doc("capitals/"+tid).set({k,at:e.at,rel:{at:Date.now(),by:$("me").value.trim().slice(0,20),mode:"remove"}});
+        news("capital",myName()+" is removing its capital "+sname(k)+". It will be removed in 24 hours.",tid);warn("The capital will be removed in 24 hours. Press Cancel capital release to keep it.");return}
+    }
+    else if(cur&&!isOwner)return warn("Your team already has a capital. Remove it first (it takes 24 hours), then name a new one.");
+    else{await db.doc("capitals/"+tid).set({k,at:e.at});news("capital",myName()+" named ("+sel.x+", "+sel.z+") as its capital",tid)}
+    warn("");
+  }catch(err){fail()}
+};
+$("abort").onclick=async()=>{
+  if(isLocked())return;
+  if(!sel||!db)return;
+  const k=kk(sel.x,sel.z),s=secs[k];
+  if(!s||!s.cap||Date.now()>=s.cap.end)return;
+  if(!isOwner&&$("myteam").value!==s.cap.team)return warn("Only the attacking team can abort. To stop it, kill the attacker or push them out of the sector in the game.");
+  try{
+    await db.doc("sectors/"+k).set({team:s.team,by:s.by||"",at:s.at||0});
+    await db.doc("cooldowns/"+s.cap.team).set({until:Date.now()+CD_MS});
+    news("abort","The capture of ("+sel.x+", "+sel.z+") by "+(team(s.cap.team)?team(s.cap.team).name:"a team")+" was aborted by "+myName(),s.team);warn("");
+  }catch(err){fail()}
+};
+$("clr").onclick=async()=>{
+  if(isLocked())return;
+  if(!sel||!db)return;
+  const k=kk(sel.x,sel.z),e=eff(secs[k]);if(!e||!team(e.team))return;
+  if(e.active&&!isOwner)return warn("This sector is being captured. It can't be unclaimed until that ends.");
+  const who=$("me").value.trim().slice(0,20),tm=team($("myteam").value);
+  try{
+    const ct=capTeam(k,e);
+    if(ct&&!isOwner){
+      const rel=caps[ct].rel;
+      if(rel)return warn("This capital is already on a 24 hour "+(rel.mode==="remove"?"removal":"release")+" timer ("+fmt(rel.at+DAY_MS-Date.now())+" left).");
+      await db.doc("capitals/"+ct).set({k,at:e.at,rel:{at:Date.now(),by:who}});
+      news("capital",(who||"A player")+(tm?" of "+tm.name:"")+" started unclaiming "+team(ct).name+"'s capital "+sname(k)+". It will be released in 24 hours unless "+team(ct).name+" cancels it.",ct);
+      return warn("That's a capital. It will be unclaimed in 24 hours. The owning team can cancel it before then.");
+    }
+    await db.doc("sectors/"+k).delete();
+    news("unclaim",(who||"A player")+(tm?" of "+tm.name:"")+" unclaimed ("+sel.x+", "+sel.z+"), which belonged to "+team(e.team).name,e.team);
+    warn("");
+  }catch(err){fail()}
+};
+const mw=$("mapwrap");
+function setFs(on){
+  mw.classList.toggle("fs",on);$("fsb").textContent=on?"Exit fullscreen":"Fullscreen";setTimeout(()=>{if(typeof hrSoon==="function")hrSoon()},200);
+  try{if(on){if(mw.requestFullscreen&&!document.fullscreenElement)mw.requestFullscreen().catch(()=>{})}else if(document.fullscreenElement)document.exitFullscreen()}catch(e){}
+}
+$("fsb").onclick=()=>setFs(!mw.classList.contains("fs"));
+document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement&&mw.classList.contains("fs"))setFs(false)});
+window.addEventListener("keydown",e=>{if(e.key==="Escape"&&mw.classList.contains("fs"))setFs(false)});
+$("rv").onclick=()=>{$("zoom").value=100;$("zoom").oninput();scr.scrollLeft=0;scr.scrollTop=0};
+$("zoom").oninput=()=>{map.style.width=$("zoom").value+"%";map.classList.toggle("lab",$("zoom").value>=400);map.classList.toggle("lab2",$("zoom").value>=650)};
+// ---- Map imagery: a tile pyramid drawn into one canvas that only covers what is on screen ----
+// Level 0 = the original map tiles (1 block per pixel), byte for byte: hr/c_X_Z.wasm
+// Level n (1..6) = 2^n blocks per pixel, built from level 0: lv/n_X_Z.wasm
+// Each file packs 8 x 8 tiles of 256 px: 64 x uint32 byte lengths, then the JPEG data.
+const HR={on:false};
+try{HR.on=localStorage.getItem("sm_hr")==="on"}catch(e){}
+const TL={cv:null,ctx:null,packs:new Map(),packBytes:0,bms:new Map(),gen:0,raf:0,M:160};
+const LVC=n=>Math.ceil(W/(256<<n)),LVR=n=>Math.ceil(H/(256<<n));
+(function(){
+  const cv=document.createElement("canvas");cv.id="tl";cv.setAttribute("aria-hidden","true");
+  $("bg").replaceWith(cv);TL.cv=cv;TL.ctx=cv.getContext("2d",{alpha:false});
+})();
+function tlPack(n,cx,cz){
+  const k=n+"/"+cx+"/"+cz;let p=TL.packs.get(k);
+  if(!p){
+    p={st:0,buf:null,off:null,used:0,n};TL.packs.set(k,p);
+    fetch(n?"lv/"+n+"_"+cx+"_"+cz+".wasm":"hr/c_"+cx+"_"+cz+".wasm").then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(buf=>{
+      const dv=new DataView(buf),off=[];let o=256;
+      for(let i=0;i<64;i++){const l=dv.getUint32(i*4,true);off.push([o,l]);o+=l}
+      p.buf=buf;p.off=off;p.st=1;TL.packBytes+=buf.byteLength;tlSoon();
+    }).catch(()=>{p.st=-1;setTimeout(()=>{if(TL.packs.get(k)===p)TL.packs.delete(k)},15000)});
+  }
+  p.used=TL.gen;return p;
+}
+// returns the decoded tile, or null (and starts loading it when want is true)
+function tlTile(n,i,j,want){
+  if(i<0||j<0||i>=LVC(n)||j>=LVR(n))return null;
+  const k=n+"/"+i+"/"+j;let t=TL.bms.get(k);
+  if(t){t.used=TL.gen;return t.bm}
+  if(!want)return null;
+  const p=tlPack(n,i>>3,j>>3);if(p.st!==1)return null;
+  const [o,l]=p.off[(j&7)*8+(i&7)];
+  t={bm:null,used:TL.gen};TL.bms.set(k,t);if(!l)return null;
+  createImageBitmap(new Blob([new Uint8Array(p.buf,o,l)],{type:"image/jpeg"})).then(bm=>{
+    if(TL.bms.get(k)!==t){bm.close();return}t.bm=bm;tlSoon();
+  }).catch(()=>{TL.bms.delete(k)});
+  return null;
+}
+function tlDraw(){
+  TL.gen++;
+  const cv=TL.cv,g=TL.ctx,dpr=window.devicePixelRatio||1;
+  const mw=map.getBoundingClientRect().width,mh=mw/2;if(!mw)return;
+  const vw=scr.clientWidth,vh=scr.clientHeight,sl=scr.scrollLeft,st=scr.scrollTop,M=TL.M;
+  const cl=Math.floor(Math.max(0,sl-M)*dpr)/dpr,ct=Math.floor(Math.max(0,st-M)*dpr)/dpr;
+  const pw=Math.max(1,Math.ceil((Math.min(mw,sl+vw+M)-cl)*dpr)),ph=Math.max(1,Math.ceil((Math.min(mh,st+vh+M)-ct)*dpr));
+  if(cv.width!==pw||cv.height!==ph){cv.width=pw;cv.height=ph}
+  cv.style.left=cl+"px";cv.style.top=ct+"px";cv.style.width=pw/dpr+"px";cv.style.height=ph/dpr+"px";
+  const ppb=mw*dpr/W,ox=cl*dpr,oy=ct*dpr;           // device px per block, canvas origin in device px
+  const PX=b=>Math.round(b*ppb-ox),PY=b=>Math.round(b*ppb-oy);
+  const n=Math.max(0,Math.min(6,Math.floor(Math.log2(1/ppb)+1e-9)));
+  const T=256<<n,b0x=ox/ppb,b1x=(ox+pw)/ppb,b0y=oy/ppb,b1y=(oy+ph)/ppb;
+  const i0=Math.max(0,Math.floor(b0x/T)),i1=Math.min(LVC(n)-1,Math.floor(b1x/T)),j0=Math.max(0,Math.floor(b0y/T)),j1=Math.min(LVR(n)-1,Math.floor(b1y/T));
+  g.fillStyle=getComputedStyle(map).backgroundColor||"#8a9";g.fillRect(0,0,pw,ph);
+  const sharp=ppb*(1<<n)>=1;
+  let miss=0;
+  tlTile(6,0,0,true);tlTile(6,1,0,true);                        // tiny world overview, shown while detail loads
+  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+    const x0=PX(i*T),y0=PY(j*T);
+    const bm=tlTile(n,i,j,true);
+    if(bm){g.imageSmoothingEnabled=!sharp;g.imageSmoothingQuality="high";
+      g.drawImage(bm,0,0,bm.width,bm.height,x0,y0,PX(i*T+(bm.width<<n))-x0,PY(j*T+(bm.height<<n))-y0);continue}
+    miss++;
+    const x1=PX(Math.min(W,(i+1)*T)),y1=PY(Math.min(H,(j+1)*T));
+    for(let m=n+1;m<=6;m++){                                   // stand-in: the closest coarser tile already in memory
+      const s=m-n,pi=i>>s,pj=j>>s,pb=tlTile(m,pi,pj,m===Math.max(4,n+1)||m===6);
+      if(!pb)continue;
+      const f=1<<m,sx=(i*T)/f-pi*256,sy=(j*T)/f-pj*256,sw=Math.min(T/f,pb.width-sx),sh=Math.min(T/f,pb.height-sy);
+      if(sw>0&&sh>0){g.imageSmoothingEnabled=true;g.drawImage(pb,sx,sy,sw,sh,x0,y0,x1-x0,y1-y0)}
+      break;
+    }
+  }
+  $("hrs").textContent=miss?"loading map detail...":"";
+  if(TL.bms.size>360){                                         // free tiles that are no longer on screen
+    [...TL.bms.entries()].filter(([,t])=>t.used<TL.gen).sort((a,b)=>a[1].used-b[1].used).slice(0,TL.bms.size-280)
+      .forEach(([k,t])=>{if(t.bm)t.bm.close();TL.bms.delete(k)});
+  }
+  if(TL.packBytes>64e6){
+    [...TL.packs.entries()].filter(([,p])=>p.st===1&&p.n<4&&p.used<TL.gen).sort((a,b)=>a[1].used-b[1].used).forEach(([k,p])=>{
+      if(TL.packBytes>48e6){TL.packBytes-=p.buf.byteLength;TL.packs.delete(k)}});
+  }
+}
+function tlSoon(){if(TL.raf)return;TL.raf=requestAnimationFrame(()=>{TL.raf=0;tlDraw()})}
+const hrSoon=tlSoon;
+const ZMAX=()=>HR.on?25000:800,ZR=250;
+function syncZ(){$("zlog").max=Math.round(1000*Math.log(ZMAX()/100)/Math.log(ZR));$("zlog").value=Math.round(1000*Math.log(Math.max(100,+$("zoom").value)/100)/Math.log(ZR))}
+{const z0=$("zoom").oninput;$("zoom").oninput=()=>{if(+$("zoom").value>ZMAX())$("zoom").value=ZMAX();z0();syncZ();hrSoon()}}
+$("zlog").oninput=()=>{$("zoom").value=Math.round(100*Math.pow(ZR,$("zlog").value/1000));$("zoom").oninput()};
+scr.addEventListener("wheel",e=>{
+  if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();
+  const r=map.getBoundingClientRect(),fx=(e.clientX-r.left)/r.width,fy=(e.clientY-r.top)/r.height;
+  $("zoom").value=Math.round(Math.max(100,Math.min(ZMAX(),+$("zoom").value*Math.exp(-e.deltaY*0.0025))));$("zoom").oninput();
+  const r2=map.getBoundingClientRect();scr.scrollLeft+=(r2.left+fx*r2.width)-e.clientX;scr.scrollTop+=(r2.top+fy*r2.height)-e.clientY;
+},{passive:false});
+scr.addEventListener("scroll",hrSoon,{passive:true});
+window.addEventListener("resize",()=>{hrSoon();$("zoom").oninput()});
+$("hr").checked=HR.on;
+$("hr").onchange=()=>{HR.on=$("hr").checked;try{localStorage.setItem("sm_hr",HR.on?"on":"off")}catch(e){}
+  $("zoom").oninput();
+  if(pinPt)setPin(pinPt.x,pinPt.z);showInfo()};
+syncZ();hrSoon();
+$("go").onclick=()=>{
+  const x=parseFloat($("fx").value),z=parseFloat($("fz").value);if(isNaN(x)||isNaN(z))return;
+  const cx=Math.max(-45,Math.min(44,Math.floor(x/SZ))),cz=Math.max(-23,Math.min(22,Math.floor(z/SZ)));
+  select(cx,cz);setPin(Math.max(X0,Math.min(-X0-1,bround(x))),Math.max(Z0,Math.min(-Z0-1,bround(z))));showInfo();els[kk(cx,cz)].scrollIntoView({block:"center",inline:"center"});
+};
+function tickBoxes(){Object.entries(secs).forEach(([k,s])=>{const e=eff(s),d=els[k];if(d&&e&&e.active)d.dataset.t=fmt(e.active.end-Date.now())})}
+// every second: update countdowns and repaint when a capture starts or finishes
+setInterval(()=>{
+  const sig=Object.entries(secs).filter(([k,s])=>{const e=eff(s);return e&&e.active}).map(([k])=>k).join(",");
+  if(sig!==lastSig){lastSig=sig;paint()}else{renderActive();showInfo();tickBoxes()}
+},1000);
+
+
+// ---- Sectors toggle ----
+$("secs").checked=store.get("sm_secs")!=="off";
+const applySecs=()=>map.classList.toggle("nosec",!$("secs").checked);
+$("secs").onchange=()=>{store.set("sm_secs",$("secs").checked?"on":"off");applySecs()};applySecs();
+
+// ---- sound effects (made in the browser, no files) ----
+let AC=null,soundOn=true,VOL=0.6,pingOn=true;
+try{soundOn=localStorage.getItem("sm_snd")!=="off";pingOn=localStorage.getItem("sm_ping")!=="off";const v=localStorage.getItem("sm_vol");if(v!==null&&!isNaN(+v))VOL=Math.min(1,Math.max(0,+v))}catch(e){}
+function ac(){try{if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume()}catch(e){}return AC}
+["pointerdown","keydown"].forEach(ev=>window.addEventListener(ev,()=>{if(soundOn)ac()},{passive:true}));
+function tone(f1,f2,t0,dur,type,vol){
+  const c=AC;if(!c)return;const o=c.createOscillator(),g=c.createGain(),t=c.currentTime+t0;
+  o.type=type;o.frequency.setValueAtTime(f1,t);if(f2!==f1)o.frequency.linearRampToValueAtTime(f2,t+dur);
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(0.0002,vol*VOL*VOL*2),t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+dur+0.05);
+}
+const SFX={
+  capture(){for(let i=0;i<3;i++){tone(660,880,i*.32,.3,"square",.12)}},
+  warDeclared(){tone(110,90,0,1.1,"sawtooth",.2);tone(165,135,0,1.1,"sawtooth",.12);tone(110,90,1.2,1.1,"sawtooth",.2);tone(165,135,1.2,1.1,"sawtooth",.12)},
+  peace(){tone(523,523,0,.5,"sine",.25);tone(659,659,.25,.5,"sine",.25);tone(784,784,.5,.9,"sine",.25)},
+  captured(){[523,659,784,1047].forEach((f,i)=>tone(f,f,i*.16,.5,"triangle",.2));tone(1047,1047,.7,.9,"triangle",.2)},
+  aborted(){tone(440,220,0,.45,"sawtooth",.16);tone(330,150,.5,.6,"sawtooth",.16)},
+  unclaimed(){tone(300,120,0,.5,"triangle",.25);tone(200,80,.25,.6,"triangle",.22)},
+  ping(){tone(1320,1320,0,.35,"sine",.05)},
+  warStart(){for(let i=0;i<4;i++){tone(90,45,i*.22,.2,"sine",.45)}tone(220,440,.95,.7,"sawtooth",.14);tone(330,660,.95,.7,"sawtooth",.1)}
+};
+function play(n){if(!soundOn||!ac())return;try{SFX[n]()}catch(e){}}
+$("snd").onclick=()=>{soundOn=!soundOn;$("snd").textContent="Sound: "+(soundOn?"on":"off");try{localStorage.setItem("sm_snd",soundOn?"on":"off")}catch(e){}if(soundOn){ac();play("capture")}};
+$("snd").textContent="Sound: "+(soundOn?"on":"off");
+$("pgb").textContent="Claim ping: "+(pingOn?"on":"off");
+$("pgb").onclick=()=>{pingOn=!pingOn;$("pgb").textContent="Claim ping: "+(pingOn?"on":"off");try{localStorage.setItem("sm_ping",pingOn?"on":"off")}catch(e){}if(pingOn&&soundOn){ac();play("ping")}};
+$("vol").value=Math.round(VOL*100);
+$("vol").oninput=()=>{VOL=$("vol").value/100;try{localStorage.setItem("sm_vol",VOL)}catch(e){}};
+$("vol").onchange=()=>{if(soundOn){ac();play("capture")}};
+function speak(t){
+  if(!soundOn||!window.speechSynthesis)return;
+  try{const u=new SpeechSynthesisUtterance(t);u.volume=Math.max(0.05,VOL);u.rate=0.95;
+    setTimeout(()=>{try{speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}},1100)}catch(e){}
+}
+let watchFrom=0;const seenOwn={},trk={};let lockSeen=null;const seenAl={},seenPeace={};const seenCap={},seenWar={};
+function watch(){
+  const quiet=Date.now()<watchFrom;let snd=null;const say=[];
+  const nm=id=>{const t=team(id);return t?t.name:"a team"};
+  Object.entries(secs).forEach(([k,sc])=>{const c=sc&&sc.cap;if(c&&Date.now()<c.end){const id=k+c.start;if(!seenCap[id]){seenCap[id]=1;if(!quiet){snd=snd||"capture";const n=v=>String(v).replace("-","minus ");say.push("Attention. "+nm(c.team)+" is attacking sector "+n(k.split("_")[0])+", "+n(k.split("_")[1])+(team(sc.team)?", held by "+nm(sc.team):"")+".")}}}});
+  Object.entries(secs).forEach(([k,sc])=>{const c=sc&&sc.cap;if(c&&Date.now()<c.end&&!trk[k+c.start])trk[k+c.start]={k,start:c.start,end:c.end,team:c.team,by:c.by,from:sc.team}});
+  Object.entries(trk).forEach(([id,o])=>{
+    const sc=secs[o.k],c=sc&&sc.cap,n=v=>String(v).replace("-","minus ");
+    const where="sector "+n(o.k.split("_")[0])+", "+n(o.k.split("_")[1]);
+    const who=(o.by?o.by+" of ":"")+nm(o.team);
+    if(c&&c.start===o.start){
+      o.end=c.end;if(Date.now()>=o.end){delete trk[id];if(!quiet){snd="captured";say.push("Capture complete. "+who+" has captured "+where+(team(o.from)?" from "+nm(o.from):"")+".")}}
+    }else if(sc||Object.keys(secs).length){
+      delete trk[id];
+      const restarted=c&&c.team===o.team&&Date.now()<c.end;
+      if(!restarted&&!quiet){snd="aborted";say.push("Capture aborted. The attack by "+nm(o.team)+" on "+where+" has been stopped.")}
+    }
+  });
+  Object.entries(wars).forEach(([k,w])=>{
+    const on=warActive(w),prev=seenWar[k];
+    if(!prev){seenWar[k]={on,a:w.from,b:w.to};if(!quiet&&!on){snd=snd||"warDeclared";say.push(w.drag?nm(w.to)+" is dragged into the war as an ally of "+nm(w.via)+", and is now at war with "+nm(w.from)+".":"Breaking news. "+nm(w.from)+" has declared war on "+nm(w.to)+". Fighting begins in 2 hours.")}}
+    else if(!prev.on&&on){prev.on=true;if(!quiet){snd="warStart";say.push("War has begun between "+nm(w.from)+" and "+nm(w.to)+".")}}
+  });
+  Object.keys(seenWar).forEach(k=>{if(!wars[k]){const o=seenWar[k];delete seenWar[k];if(!quiet){snd=snd||"peace";say.push("The war between "+nm(o.a)+" and "+nm(o.b)+" has ended.")}}});
+  if(!watchFrom){}else if(quiet||lockSeen===null)lockSeen=locked;else if(lockSeen!==locked){lockSeen=locked;if(!quiet){snd=locked?"warDeclared":"peace";say.push(locked?"The administrator has locked the map. All activity is stopped.":"The administrator has unlocked the map. Activity may continue.")}}
+  Object.entries(als).forEach(([k,d])=>{
+    const st=alState(d.from,d.to),prev=seenAl[k];
+    if(prev===undefined){seenAl[k]=st;return}
+    if(prev!==st){seenAl[k]=st;
+      if(!quiet){
+        if(st==="active"&&prev==="pending"){snd="peace";say.push("An alliance has been formed between "+nm(d.from)+" and "+nm(d.to)+".")}
+        else if(st==="active"&&prev==="sever"){snd="peace";say.push("The alliance between "+nm(d.from)+" and "+nm(d.to)+" will continue. The sever was cancelled by agreement.")}
+        else if(st==="sever"){snd=snd||"aborted";say.push((d.sever&&team(d.sever.by)?nm(d.sever.by):"A team")+" is severing its alliance. It ends in 24 hours.")}
+        else if(st==="ended"&&prev!=="pending"){snd=snd||"aborted";say.push("The alliance between "+nm(d.from)+" and "+nm(d.to)+" has ended.")}
+      }
+    }
+  });
+  Object.keys(seenAl).forEach(k=>{if(!als[k]){const o=seenAl[k];delete seenAl[k];if(!quiet&&(o==="active"||o==="sever")){snd=snd||"aborted";say.push("An alliance has been dissolved.")}}});
+  let landed=false;
+  Object.entries(secs).forEach(([k,sc])=>{const e=eff(sc),v=e&&team(e.team)?e.team+"@"+e.at:"";if(seenOwn[k]!==v){const first=seenOwn[k]===undefined;seenOwn[k]=v;if(v&&!quiet&&!sc.cap&&pingOn)landed=true}});
+  Object.keys(seenOwn).forEach(k=>{if(!secs[k]){const o=seenOwn[k];delete seenOwn[k];if(o&&!quiet){const n=v=>String(v).replace("-","minus "),id=o.split("@")[0];snd="unclaimed";say.push("Sector "+n(k.split("_")[0])+", "+n(k.split("_")[1])+" has been unclaimed. It belonged to "+nm(id)+".")}}});
+  if(landed&&!snd)snd="ping";
+  if(snd)play(snd);
+  if(say.length)speak(say.join(" "));
+}
+setInterval(watch,1000);
+(async()=>{
+  try{
+    watchFrom=Date.now()+4000;
+    try{const u=await claude.use("user");ownerReal=u?!!(await u.isOwner()):false}catch(e){}
+    try{adminMode=ownerReal&&localStorage.getItem("sm_admin")==="on"}catch(e){}
+    applyAdmin();
+    db=await claude.use("db");
+    if(!db)return noDb();
+    db.doc("config/main").onSnapshot(s=>{teams=(s.exists&&s.data().teams)||[];paint()});
+    db.collection("sectors").onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});secs=m;secsLoaded=true;paint()});
+    db.collection("cooldowns").onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data().until});cds=m;showInfo()});
+    db.collection("alliances").onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});als=m;renderWar(true)});
+    db.doc("config/wipe").onSnapshot(s=>{const at=s.exists?s.data().at:0;if(wipeSeen!==null&&at!==wipeSeen)watchFrom=Date.now()+5000;wipeSeen=at});
+    db.doc("config/lock").onSnapshot(s=>{locked=!!(s.exists&&s.data().on);$("lockbar").hidden=!locked;showInfo()});
+    db.doc("config/limits").onSnapshot(s=>{lim=(s.exists&&s.data())||{def:0,teams:{}};showInfo()});
+    db.collection("news").onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});newsL=m;renderNews()});
+    db.collection("wars").onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});wars=m;renderWar(true)});
+    db.collection("capitals").onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});caps=m;paint()});
+    const poll=async()=>{try{
+      const [c,s,k,cp,wr,nw,lm,lk,alq]=await Promise.all([db.doc("config/main").get(),db.collection("sectors").get(),db.collection("cooldowns").get(),db.collection("capitals").get(),db.collection("wars").get(),db.collection("news").get(),db.doc("config/limits").get(),db.doc("config/lock").get(),db.collection("alliances").get()]);
+      const t=(c.exists&&c.data().teams)||[],m={},q={},w={};
+      s.docs.forEach(d=>{m[d.id]=d.data()});k.docs.forEach(d=>{q[d.id]=d.data().until});cp.docs.forEach(d=>{w[d.id]=d.data()});{const l2=(lm.exists&&lm.data())||{def:0,teams:{}};if(JSON.stringify(l2)!==JSON.stringify(lim)){lim=l2;showInfo()}}
+      {const L=!!(lk.exists&&lk.data().on);if(L!==locked){locked=L;$("lockbar").hidden=!locked;showInfo()}}
+      {const am={};alq.docs.forEach(d=>{am[d.id]=d.data()});if(JSON.stringify(am)!==JSON.stringify(als)){als=am;renderWar(true)}}
+      const nm2={};nw.docs.forEach(d=>{nm2[d.id]=d.data()});if(Object.keys(nm2).length!==Object.keys(newsL).length){newsL=nm2;renderNews()}
+      const wm={};wr.docs.forEach(d=>{wm[d.id]=d.data()});
+      if(JSON.stringify(wm)!==JSON.stringify(wars)){wars=wm;renderWar(true)}
+      secsLoaded=true;if(JSON.stringify([t,m,q,w])!==JSON.stringify([teams,secs,cds,caps])){teams=t;secs=m;cds=q;caps=w;paint()}
+    }catch(e){}};
+    setInterval(poll,15000);
+  }catch(e){warn("Live sync failed to start.")}
+})();
+paint();
+</script>
+</body>
+</html>

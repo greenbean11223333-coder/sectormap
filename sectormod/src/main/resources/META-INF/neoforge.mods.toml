@@ -1,0 +1,23 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "MIT"
+
+[[mods]]
+modId = "sectormap"
+version = "${mod_version}"
+displayName = "Sector Map"
+description = "Live sector capture map: /sector commands, capture rules, boss bar, border overlay and the map website."
+
+[[dependencies.sectormap]]
+modId = "neoforge"
+type = "required"
+versionRange = "[${neo_version},)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.sectormap]]
+modId = "minecraft"
+type = "required"
+versionRange = "[${minecraft_version}]"
+ordering = "NONE"
+side = "BOTH"
